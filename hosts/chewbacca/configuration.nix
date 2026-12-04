@@ -7,11 +7,17 @@
   lib,
   pkgs,
   inputs,
+  nixpkgs-unstable,
+  system,
   ...
 }:
 let
   apps2samsung = import ../../packages/apps2samsung.nix { inherit pkgs; };
   bambam = import ../../packages/bambam.nix { inherit pkgs; };
+  unstable = import nixpkgs-unstable {
+    inherit system;
+    config.allowUnfree = true;
+  };
 in
 
 {
@@ -22,7 +28,9 @@ in
 
   hardware.chuwi-minibook = {
     enable = true;
-    mutter.enable = true;
+    # Upstream Mutter 50.6 already includes the logical-normal panel transform fix
+    # (commit ebcac7d67b35fb3cf8a9dd86a5efe35a741b90cb).
+    mutter.enable = false;
     sensorProxy = {
       orientationSensor = "display";
       panelOrientation = "normal";
@@ -59,6 +67,19 @@ in
   networking.networkmanager.wifi.powersave = false;
 
   hardware.graphics.enable = true;
+
+  # Upstream systemd 60-evdev.hwdb has a Chuwi MiniBook X fuzz quirk for
+  # "XXXX0000:05 0911:5288 Touchpad", but on this hardware the device name
+  # omits " Touchpad". Match the touchpad interface (ev=1b) and set fuzz on
+  # both single-touch (00/01) and multitouch (35/36) axes so libinput enables
+  # hysteresis to stop cursor dithering while holding a finger still to click.
+  services.udev.extraHwdb = ''
+    evdev:name:XXXX0000:05 0911:5288*:phys:*:ev:1b:dmi:*:pnMiniBookX:*
+     EVDEV_ABS_00=:::8
+     EVDEV_ABS_01=:::8
+     EVDEV_ABS_35=:::8
+     EVDEV_ABS_36=:::8
+  '';
 
   services.xserver.enable = true;
 
@@ -106,6 +127,11 @@ in
     ]
   );
 
-  services.cloudflare-warp.enable = true;
+  services.cloudflare-warp = {
+    enable = true;
+    # nixpkgs 26.05's cloudflare-warp 2026.3.846.0 URL returns 404; use unstable's
+    # versioned downloads.cloudflareclient.com package instead.
+    package = unstable.cloudflare-warp;
+  };
 
 }
