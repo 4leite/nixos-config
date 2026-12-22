@@ -18,6 +18,18 @@ let
     inherit system;
     config.allowUnfree = true;
   };
+  plezyShared = pkgs.symlinkJoin {
+    name = "plezy-shared";
+    paths = [ pkgs.plezy ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      rm "$out/bin/plezy"
+      makeWrapper "${pkgs.plezy}/bin/plezy" "$out/bin/plezy" \
+        --set XDG_DATA_HOME "/var/lib/plezy" \
+        --set TMPDIR "/var/lib/plezy/tmp" \
+        --run "umask 0007"
+    '';
+  };
 in
 
 {
@@ -123,9 +135,29 @@ in
       usbutils
       ethtool
       msr-tools
-      plezy
     ]
   );
+
+  # Restrict Plezy and its shared data directory to members of the `plezy` group
+  # (excluding restricted users like `bambam`).
+  users.groups.plezy.members = [
+    "jon"
+    "coleite"
+  ];
+  users.users.jon.packages = [ plezyShared ];
+  users.users.coleite.packages = [ plezyShared ];
+
+  # Shared Plezy data directory (offline downloads, database, and preferences)
+  # with full read/write access for members of the `plezy` group.
+  systemd.tmpfiles.rules = [
+    "d /var/lib/plezy 2770 root plezy -"
+    "d /var/lib/plezy/com.edde746.plezy 2770 root plezy -"
+    "d /var/lib/plezy/tmp 2770 root plezy -"
+    "a+ /var/lib/plezy - - - - g:plezy:rwx,d:g:plezy:rwx,o::---,d:o::---,m::rwx,d:m::rwx"
+    "a+ /var/lib/plezy/com.edde746.plezy - - - - g:plezy:rwx,d:g:plezy:rwx,o::---,d:o::---,m::rwx,d:m::rwx"
+    "a+ /var/lib/plezy/tmp - - - - g:plezy:rwx,d:g:plezy:rwx,o::---,d:o::---,m::rwx,d:m::rwx"
+    "f /var/lib/cloudflare-warp/mdm.xml 0644 root root - <dict><key>organization</key><string>cnz</string></dict>"
+  ];
 
   services.cloudflare-warp = {
     enable = true;
@@ -133,5 +165,10 @@ in
     # versioned downloads.cloudflareclient.com package instead.
     package = unstable.cloudflare-warp;
   };
+
+  # Newer WARP releases invoke nft via this absolute path.
+  systemd.services.cloudflare-warp.serviceConfig.BindReadOnlyPaths = [
+    "${pkgs.nftables}/bin/nft:/usr/sbin/nft"
+  ];
 
 }

@@ -133,6 +133,7 @@ in
     psmisc
     git-filter-repo
     inkscape
+    unstable.gelly
     unstable.chromium
     unstable.discord
     unstable.gh
