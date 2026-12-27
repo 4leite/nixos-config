@@ -43,10 +43,6 @@ in
     # Upstream Mutter 50.6 already includes the logical-normal panel transform fix
     # (commit ebcac7d67b35fb3cf8a9dd86a5efe35a741b90cb).
     mutter.enable = false;
-    sensorProxy = {
-      orientationSensor = "display";
-      panelOrientation = "normal";
-    };
 
     kernelPanelOrientation.enable = false;
 

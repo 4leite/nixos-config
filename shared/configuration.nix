@@ -138,6 +138,7 @@ in
     unstable.discord
     unstable.gh
     unstable.vscode.fhs
+    unstable.antigravity-hub
     unstable.cloudflared
     unstable.gh
     #    (unstable.vscode.override { isInsiders = true; }).fhs
